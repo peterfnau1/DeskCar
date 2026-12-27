@@ -369,6 +369,16 @@ final class CarSim {
     private var smokeClock: CGFloat = 0
     var recenterFlashAt: TimeInterval = -100
 
+    /// Guest (multiplayer) cars: externally controlled, with their own style/speed/drift.
+    var isGuest = false
+    var externalSteer: CGFloat = 0
+    var externalThrottle: CGFloat = 0
+    var guestDrift = true
+    var guestSpeed: SpeedPreset = .sport
+    var styleIndex = 0
+    var label: String? = nil
+    var fadeAlpha: CGFloat = 1
+
     var screens: [CGRect] = []
     var union: CGRect = .zero
 
@@ -428,27 +438,39 @@ final class CarSim {
     }
 
     func step(airpods: AirPodsMotion, keyboard: KeyboardInput) {
+        stepInternal(airpods: airpods, keyboard: keyboard)
+    }
+
+    func stepGuest(paused: Bool) {
+        stepInternal(airpods: nil, keyboard: nil, forcePaused: paused)
+    }
+
+    private func stepInternal(airpods: AirPodsMotion?, keyboard: KeyboardInput?, forcePaused: Bool = false) {
         let now = CACurrentMediaTime()
         var dt = CGFloat(now - lastTime)
         lastTime = now
         if dt <= 0 || dt > 0.1 { dt = 1.0 / 60.0 }
-        airpods.tick()
-        guard !paused else { return }
+        airpods?.tick()
+        guard !paused && !forcePaused else { return }
 
         let settings = Settings.shared
         var steerIn: CGFloat = 0
         var throttleIn: CGFloat = 0
 
+        if isGuest {
+            steerIn = externalSteer
+            throttleIn = externalThrottle
+        } else {
         switch settings.mode {
         case .airpodsKeyboard:
-            steerIn = airpods.steer + keyboard.steer
-            throttleIn = airpods.throttle + keyboard.throttle
+            steerIn = (airpods?.steer ?? 0) + (keyboard?.steer ?? 0)
+            throttleIn = (airpods?.throttle ?? 0) + (keyboard?.throttle ?? 0)
         case .airpodsOnly:
-            steerIn = airpods.steer
-            throttleIn = airpods.throttle
+            steerIn = airpods?.steer ?? 0
+            throttleIn = airpods?.throttle ?? 0
         case .keyboardOnly:
-            steerIn = keyboard.steer
-            throttleIn = keyboard.throttle
+            steerIn = keyboard?.steer ?? 0
+            throttleIn = keyboard?.throttle ?? 0
         case .autoCruise:
             cruiseTime += dt
             let t = cruiseTime
@@ -465,11 +487,13 @@ final class CarSim {
                 steerIn = diff > 0 ? 1 : -1
             }
         }
+        }
         steerIn = min(max(steerIn, -1), 1)
         throttleIn = min(max(throttleIn, -1), 1)
 
-        let maxSpeed = settings.speed.maxSpeed * (0.8 + 0.2 * scale)
-        let accel = settings.speed.accel
+        let speedPreset = isGuest ? guestSpeed : settings.speed
+        let maxSpeed = speedPreset.maxSpeed * (0.8 + 0.2 * scale)
+        let accel = speedPreset.accel
 
         // Steering: smooth the wheel angle.
         let maxWheel: CGFloat = 0.55
@@ -498,7 +522,7 @@ final class CarSim {
 
         // Speed-dependent steering (bicycle model-ish), less twitchy at very high speed.
         let wheelBase = length * 0.62
-        let driftOn = settings.driftEnabled
+        let driftOn = isGuest ? guestDrift : settings.driftEnabled
         let sharp = abs(steerAngle) / maxWheel
         let fast = min(abs(vf) / max(maxSpeed, 1), 1)
 
@@ -625,6 +649,12 @@ final class CarSim {
 
     static let trackLifetime: TimeInterval = 7.0
 
+    func fadeLeftovers() {
+        let now = CACurrentMediaTime()
+        fadeTracks(now: now)
+        smoke.removeAll { now - $0.t > SmokePuff.lifetime }
+    }
+
     private func fadeTracks(now: TimeInterval) {
         if let f = tracksL.first, now - f.t > CarSim.trackLifetime {
             tracksL.removeAll { now - $0.t > CarSim.trackLifetime }
@@ -640,6 +670,8 @@ final class CarSim {
 final class OverlayView: NSView {
     let sim: CarSim
     let screenFrame: CGRect
+    var guests: () -> [CarSim] = { [] }
+    var fadingGuests: () -> [CarSim] = { [] }
 
     init(sim: CarSim, screenFrame: CGRect) {
         self.sim = sim
@@ -657,13 +689,48 @@ final class OverlayView: NSView {
         ctx.clear(dirtyRect)
         ctx.translateBy(x: -screenFrame.origin.x, y: -screenFrame.origin.y)
         let now = CACurrentMediaTime()
-        drawSmoke(ctx, now: now)
-        if Settings.shared.tracksEnabled {
-            drawTracks(ctx, sim.tracksL, now: now)
-            drawTracks(ctx, sim.tracksR, now: now)
+        let all = [sim] + guests()
+        let faded = fadingGuests()
+        for car in all + faded {
+            ctx.saveGState()
+            ctx.setAlpha(car.fadeAlpha)
+            drawSmoke(ctx, now: now, car: car)
+            if Settings.shared.tracksEnabled {
+                drawTracks(ctx, car.tracksL, now: now, car: car)
+                drawTracks(ctx, car.tracksR, now: now, car: car)
+            }
+            ctx.restoreGState()
         }
-        drawCar(ctx)
+        for car in all {
+            drawCar(ctx, car: car)
+            if let label = car.label { drawLabel(ctx, car: car, label: label) }
+        }
         drawRecenterFlash(ctx, now: now)
+    }
+
+    private func drawLabel(_ ctx: CGContext, car: CarSim, label: String) {
+        let text = String(label.prefix(12))
+        let fontSize = max(9, 10 * car.scale)
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: fontSize, weight: .semibold),
+            .foregroundColor: NSColor.white.withAlphaComponent(0.95)
+        ]
+        let str = NSAttributedString(string: text, attributes: attrs)
+        let size = str.size()
+        let padX: CGFloat = 6, padY: CGFloat = 2
+        let w = size.width + padX * 2, h = size.height + padY * 2
+        let offset = car.length * 0.55 + h * 0.6
+        let cx = car.pos.x, cy = car.pos.y + offset
+        let rect = CGRect(x: cx - w / 2, y: cy - h / 2, width: w, height: h)
+        ctx.saveGState()
+        ctx.setFillColor(NSColor.black.withAlphaComponent(0.42).cgColor)
+        ctx.addPath(CGPath(roundedRect: rect, cornerWidth: h / 2, cornerHeight: h / 2, transform: nil))
+        ctx.fillPath()
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        str.draw(at: CGPoint(x: rect.minX + padX, y: rect.minY + padY))
+        NSGraphicsContext.restoreGraphicsState()
+        ctx.restoreGState()
     }
 
     private func drawRecenterFlash(_ ctx: CGContext, now: TimeInterval) {
@@ -683,10 +750,10 @@ final class OverlayView: NSView {
         ctx.restoreGState()
     }
 
-    private func drawSmoke(_ ctx: CGContext, now: TimeInterval) {
-        guard !sim.smoke.isEmpty else { return }
+    private func drawSmoke(_ ctx: CGContext, now: TimeInterval, car: CarSim) {
+        guard !car.smoke.isEmpty else { return }
         ctx.saveGState()
-        for s in sim.smoke {
+        for s in car.smoke {
             let age = CGFloat(now - s.t)
             let life = CGFloat(SmokePuff.lifetime)
             if age < 0 || age > life { continue }
@@ -702,11 +769,11 @@ final class OverlayView: NSView {
         ctx.restoreGState()
     }
 
-    private func drawTracks(_ ctx: CGContext, _ pts: [TrackPoint], now: TimeInterval) {
+    private func drawTracks(_ ctx: CGContext, _ pts: [TrackPoint], now: TimeInterval, car: CarSim) {
         guard pts.count > 1 else { return }
         ctx.saveGState()
         ctx.setLineCap(.round)
-        ctx.setLineWidth(max(2.6 * sim.scale, 1.6))
+        ctx.setLineWidth(max(2.6 * car.scale, 1.6))
         for i in 1..<pts.count {
             let a = pts[i - 1], b = pts[i]
             if b.breakBefore { continue }
@@ -714,7 +781,7 @@ final class OverlayView: NSView {
             let fade = CGFloat(max(0, 1 - age / CarSim.trackLifetime))
             if fade <= 0 { continue }
             let alpha = fade * fade * (b.strength >= 1 ? 0.78 : 0.45) * min(b.strength, 1)
-            ctx.setLineWidth(b.strength >= 1 ? max(3.6 * sim.scale, 2.2) : max(2.2 * sim.scale, 1.4))
+            ctx.setLineWidth(b.strength >= 1 ? max(3.6 * car.scale, 2.2) : max(2.2 * car.scale, 1.4))
             ctx.setStrokeColor(NSColor.black.withAlphaComponent(alpha).cgColor)
             ctx.beginPath()
             ctx.move(to: a.p)
@@ -728,16 +795,16 @@ final class OverlayView: NSView {
         CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil)
     }
 
-    private func drawCar(_ ctx: CGContext) {
-        let style = carStyles[Settings.shared.styleIndex]
+    private func drawCar(_ ctx: CGContext, car: CarSim) {
+        let style = carStyles[min(max(car.styleIndex, 0), carStyles.count - 1)]
         ctx.saveGState()
-        ctx.translateBy(x: sim.pos.x, y: sim.pos.y)
-        ctx.rotate(by: sim.heading)
+        ctx.translateBy(x: car.pos.x, y: car.pos.y)
+        ctx.rotate(by: car.heading)
         // Model coordinates: length 64, body width 26 (ratio ~2.46:1, matching the real Model Y).
-        let k = sim.scale * 0.80
+        let k = car.scale * 0.80
         ctx.scaleBy(x: k, y: k)
 
-        let movingForward = sim.forwardSpeed > 6
+        let movingForward = car.forwardSpeed > 6
         let orange = style.modelY
 
         // Keep the body close to the sampled wrap orange #BE7D30; only subtle sheen and edge shading.
@@ -783,7 +850,7 @@ final class OverlayView: NSView {
             for side: CGFloat in [1, -1] {
                 ctx.saveGState()
                 ctx.translateBy(x: front ? 19.0 : -18.6, y: side * 12.2)
-                if front { ctx.rotate(by: sim.steerAngle) }
+                if front { ctx.rotate(by: car.steerAngle) }
                 ctx.setFillColor(rgb(0.05, 0.05, 0.055).cgColor)
                 ctx.addPath(roundedRect(CGRect(x: -5.6, y: -1.5, width: 11.2, height: 3.0), 1.2))
                 ctx.fillPath()
@@ -943,7 +1010,7 @@ final class OverlayView: NSView {
         ctx.strokePath()
 
         // Wraparound tail lights at the rear corners.
-        let tailBright = sim.braking || sim.reversing
+        let tailBright = car.braking || car.reversing
         for side: CGFloat in [1, -1] {
             let t = CGMutablePath()
             t.move(to: CGPoint(x: -30.8, y: side * 4.2))
@@ -958,7 +1025,7 @@ final class OverlayView: NSView {
             ctx.fillPath()
             ctx.restoreGState()
         }
-        if sim.reversing {
+        if car.reversing {
             ctx.setFillColor(rgb(1, 1, 1, 0.95).cgColor)
             ctx.fill(CGRect(x: -30.6, y: -1.0, width: 1.5, height: 2.0))
         }
@@ -1009,6 +1076,12 @@ final class OverlayWindow: NSWindow {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let sim = CarSim()
+    let multiplayer = MultiplayerServer()
+    let qrPanel = QRPanelController()
+    var multiplayerStatusItem: NSMenuItem!
+    var multiplayerQRItem: NSMenuItem!
+    var stopMultiplayerItem: NSMenuItem!
+    var spawnedGuests = Set<UUID>()
     let airpods = AirPodsMotion()
     let keyboard = KeyboardInput()
     var statusItem: NSStatusItem!
@@ -1041,6 +1114,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         airpods.start()
         updateKeyboardMonitor()
+        multiplayer.onChange = { [weak self] in self?.refreshMultiplayerUI() }
+        qrPanel.onStop = { [weak self] in self?.stopMultiplayer() }
+        if CommandLine.arguments.contains("--host-multiplayer") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.showMultiplayerQR() }
+        }
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(showMultiplayerQR), name: Notification.Name("com.peternau.deskcar.host"), object: nil)
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(stopMultiplayer), name: Notification.Name("com.peternau.deskcar.stophost"), object: nil)
         registerRecenterHotKey()
         let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in self?.frame() }
         RunLoop.main.add(t, forMode: .common)
@@ -1069,6 +1149,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             w.hidesOnDeactivate = false
             w.animationBehavior = .none
             let v = OverlayView(sim: sim, screenFrame: screen.frame)
+            v.guests = { [weak self] in self?.guestCars() ?? [] }
+            v.fadingGuests = { [weak self] in self?.multiplayer.fading ?? [] }
             w.contentView = v
             w.setFrame(screen.frame, display: false)
             w.orderFrontRegardless()
@@ -1079,13 +1161,108 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var frameCount = 0
     func frame() {
         frameCount += 1
+        sim.styleIndex = Settings.shared.styleIndex
         sim.step(airpods: airpods, keyboard: keyboard)
+        stepGuests()
         for w in overlays {
             guard let v = w.contentView as? OverlayView else { continue }
             // Only redraw screens near the car or with tracks; cheap enough to redraw all.
             v.needsDisplay = true
         }
         if statusItem.menu?.highlightedItem != nil || frameCount % 30 == 0 { refreshStatus() }
+    }
+
+    func guestCars() -> [CarSim] {
+        multiplayer.guests.values.sorted { $0.slot < $1.slot }.map { $0.car }
+    }
+
+    func stepGuests() {
+        multiplayer.checkTimeouts()
+        multiplayer.updateFades()
+        let guests = multiplayer.guests.values.sorted { $0.slot < $1.slot }
+        let main = NSScreen.main?.frame ?? sim.union
+        for g in guests {
+            let car = g.car
+            car.screens = sim.screens
+            car.union = sim.union
+            if !spawnedGuests.contains(g.id) {
+                spawnedGuests.insert(g.id)
+                let offset = CGFloat(g.slot - 2) * 70 * car.scale
+                car.pos = CGPoint(x: main.midX + 80 * car.scale + offset, y: main.midY - 60 * car.scale)
+                if !car.isInside(car.pos, margin: car.length * 0.3) { car.pos = CGPoint(x: main.midX, y: main.midY - 70) }
+                car.heading = 0
+                car.vel = .zero
+            }
+            if g.respawnPending {
+                g.respawnPending = false
+                car.pos = CGPoint(x: main.midX, y: main.midY - 60 * car.scale)
+                car.heading = 0
+                car.vel = .zero
+                car.steerAngle = 0
+            }
+            car.stepGuest(paused: sim.paused)
+        }
+        spawnedGuests = spawnedGuests.filter { multiplayer.guests[$0] != nil }
+        resolveCollisions([sim] + guests.map { $0.car })
+    }
+
+    func resolveCollisions(_ cars: [CarSim]) {
+        guard cars.count > 1 else { return }
+        for i in 0..<cars.count {
+            for j in (i + 1)..<cars.count {
+                let a = cars[i], b = cars[j]
+                var dx = b.pos.x - a.pos.x
+                var dy = b.pos.y - a.pos.y
+                var dist = hypot(dx, dy)
+                let radius = (a.length + b.length) * 0.36
+                if dist >= radius { continue }
+                if dist < 0.01 { dx = 1; dy = 0; dist = 1 }
+                let nx = dx / dist, ny = dy / dist
+                let overlap = radius - dist
+                a.pos.x -= nx * overlap * 0.5
+                a.pos.y -= ny * overlap * 0.5
+                b.pos.x += nx * overlap * 0.5
+                b.pos.y += ny * overlap * 0.5
+                let rvx = b.vel.dx - a.vel.dx
+                let rvy = b.vel.dy - a.vel.dy
+                let rel = rvx * nx + rvy * ny
+                if rel < 0 {
+                    let restitution: CGFloat = 0.55
+                    let impulse = -(1 + restitution) * rel / 2
+                    a.vel.dx -= impulse * nx
+                    a.vel.dy -= impulse * ny
+                    b.vel.dx += impulse * nx
+                    b.vel.dy += impulse * ny
+                }
+            }
+        }
+    }
+
+    @objc func showMultiplayerQR() {
+        multiplayer.start()
+        qrPanel.show(url: multiplayer.urlString)
+        refreshMultiplayerUI()
+    }
+
+    @objc func stopMultiplayer() {
+        multiplayer.stop()
+        qrPanel.close()
+        refreshMultiplayerUI()
+    }
+
+    func refreshMultiplayerUI() {
+        guard multiplayerStatusItem != nil else { return }
+        let n = multiplayer.guestCount
+        if multiplayer.running {
+            multiplayerStatusItem.title = "Multiplayer: Hosting (\(n) guest\(n == 1 ? "" : "s"))"
+            multiplayerStatusItem.isHidden = false
+            stopMultiplayerItem.isHidden = false
+            let status = n == 0 ? "Waiting for players…" : "\(n) player\(n == 1 ? "" : "s") driving"
+            qrPanel.update(status: status, url: multiplayer.urlString)
+        } else {
+            multiplayerStatusItem.isHidden = true
+            stopMultiplayerItem.isHidden = true
+        }
     }
 
     func updateKeyboardMonitor() {
@@ -1219,6 +1396,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pauseItem = NSMenuItem(title: "Pause", action: #selector(togglePause), keyEquivalent: "")
         pauseItem.target = self
         menu.addItem(pauseItem)
+
+        menu.addItem(.separator())
+        multiplayerStatusItem = NSMenuItem(title: "Multiplayer: Hosting (0 guests)", action: nil, keyEquivalent: "")
+        multiplayerStatusItem.isEnabled = false
+        multiplayerStatusItem.isHidden = true
+        menu.addItem(multiplayerStatusItem)
+        multiplayerQRItem = NSMenuItem(title: "Multiplayer QR Code…", action: #selector(showMultiplayerQR), keyEquivalent: "")
+        multiplayerQRItem.target = self
+        menu.addItem(multiplayerQRItem)
+        stopMultiplayerItem = NSMenuItem(title: "Stop Multiplayer", action: #selector(stopMultiplayer), keyEquivalent: "")
+        stopMultiplayerItem.target = self
+        stopMultiplayerItem.isHidden = true
+        menu.addItem(stopMultiplayerItem)
 
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit DeskCar", action: #selector(quitApp), keyEquivalent: "q")

@@ -18,6 +18,7 @@ DeskCar lives in the menu bar (car icon) and draws a click-through car on top of
 - **Sizes:** Small, Medium, Large.
 - **Tire tracks** that fade over time.
 - **Multi-monitor:** the car drives across all connected displays.
+- **Multiplayer QR Code:** choose **Multiplayer QR Code…** in the menu bar. A small floating window shows a QR code and a local link. Friends on the same Wi-Fi (or your hotspot) scan it with their phone camera and get a touch controller: analog steering on the left, **GAS**, **REV / BRAKE**, and **DRIFT** on the right, plus car style, speed, and respawn. Each phone spawns its own car on your desktop, with a small name badge (P2, P3, or a short name they type). Up to 8 guests can drive at once, and cars bump each other instead of passing through. Closing the QR window keeps hosting on; use **Stop Hosting** or **Stop Multiplayer** to end it. If macOS asks, allow **Local Network** so phones can reach DeskCar.
 - **Universal app:** runs on Apple Silicon and Intel Macs (macOS 14 or later).
 
 ## Install
@@ -26,7 +27,8 @@ DeskCar lives in the menu bar (car icon) and draws a click-through car on top of
 2. Drag **DeskCar.app** to your Applications folder.
 3. The app is ad-hoc signed, not notarized, so the first launch may be blocked. Right-click **DeskCar.app** and choose **Open**, or open **System Settings › Privacy & Security** and click **Open Anyway**.
 4. If macOS asks, allow **Motion & Fitness** so DeskCar can read AirPods motion.
-5. Optional: to drive with the keyboard while other apps are in front, allow DeskCar under **System Settings › Privacy & Security › Accessibility**. You can also use **Allow Keyboard Access…** in the DeskCar menu.
+5. If macOS asks while hosting multiplayer, allow **Local Network** so nearby phones can open the controller page.
+6. Optional: to drive with the keyboard while other apps are in front, allow DeskCar under **System Settings › Privacy & Security › Accessibility**. You can also use **Allow Keyboard Access…** in the DeskCar menu.
 
 Quit from the menu bar icon with **Quit DeskCar**.
 

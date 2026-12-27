@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
-FLAGS="-O -swift-version 5 -framework AppKit -framework CoreMotion -framework QuartzCore -framework ApplicationServices -framework Carbon"
-swiftc $FLAGS -target arm64-apple-macosx14.0 -o build/DeskCar-arm64 main.swift
-if swiftc $FLAGS -target x86_64-apple-macosx14.0 -o build/DeskCar-x86_64 main.swift; then
+FLAGS="-O -swift-version 5 -framework AppKit -framework CoreMotion -framework QuartzCore -framework ApplicationServices -framework Carbon -framework Network -framework CryptoKit -framework CoreImage"
+swiftc $FLAGS -target arm64-apple-macosx14.0 -o build/DeskCar-arm64 main.swift Multiplayer.swift
+if swiftc $FLAGS -target x86_64-apple-macosx14.0 -o build/DeskCar-x86_64 main.swift Multiplayer.swift; then
   lipo -create build/DeskCar-arm64 build/DeskCar-x86_64 -output build/DeskCar
 else
   echo "x86_64 build unavailable; using arm64 only"
