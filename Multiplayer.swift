@@ -451,6 +451,7 @@ let controllerHTML = #"""
       <option value="3">Rally Blue</option>
       <option value="4">Drift Yellow</option>
       <option value="5">Stealth Black</option>
+      <option value="6">Dark Gray Sportage</option>
     </select>
     <select id="speed" aria-label="Speed">
       <option value="chill">Chill</option>
@@ -475,6 +476,7 @@ let controllerHTML = #"""
 <script>
 (function () {
   var ws = null, connected = false;
+  var styleCount = 7;
   var steer = 0, gas = false, brake = false, drift = true, respawn = false;
   var dot = document.getElementById('dot');
   var nameEl = document.getElementById('name');
@@ -499,7 +501,8 @@ let controllerHTML = #"""
       try {
         var m = JSON.parse(ev.data);
         if (m.name && !nameEdited) nameEl.value = m.name;
-        if (typeof m.slot === 'number' && !styleTouched) styleEl.value = String((m.slot - 1) % 6);
+        if (typeof m.styles === 'number' && m.styles > 0) styleCount = m.styles;
+        if (typeof m.slot === 'number' && !styleTouched) styleEl.value = String((m.slot - 1) % styleCount);
       } catch (e) {}
     };
   }

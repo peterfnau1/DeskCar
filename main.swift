@@ -58,6 +58,7 @@ struct CarStyle {
     let glass: NSColor
     let stripe: NSColor?
     var modelY: Bool = false
+    var sportage: Bool = false
 }
 
 func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> NSColor {
@@ -78,6 +79,9 @@ let carStyles: [CarStyle] = [
              accent: rgb(0.10, 0.10, 0.10), glass: rgb(0.10, 0.10, 0.12), stripe: rgb(0.10, 0.10, 0.10)),
     CarStyle(name: "Stealth Black", body: rgb(0.13, 0.13, 0.15), bodyDark: rgb(0.04, 0.04, 0.05),
              accent: rgb(0.55, 0.55, 0.60), glass: rgb(0.02, 0.02, 0.03), stripe: rgb(0.30, 0.30, 0.34)),
+    // 2024 Kia Sportage (NQ5) in Gravity Gray: dark metallic charcoal.
+    CarStyle(name: "Dark Gray Sportage", body: rgb(0.27, 0.28, 0.30), bodyDark: rgb(0.13, 0.14, 0.15),
+             accent: rgb(0.52, 0.54, 0.57), glass: rgb(0.05, 0.055, 0.065), stripe: nil, sportage: true),
 ]
 
 final class Settings {
@@ -805,6 +809,11 @@ final class OverlayView: NSView {
         ctx.scaleBy(x: k, y: k)
 
         let movingForward = car.forwardSpeed > 6
+        if style.sportage {
+            drawSportage(ctx, car: car, style: style, movingForward: movingForward)
+            ctx.restoreGState()
+            return
+        }
         let orange = style.modelY
 
         // Keep the body close to the sampled wrap orange #BE7D30; only subtle sheen and edge shading.
@@ -1040,6 +1049,259 @@ final class OverlayView: NSView {
                        green: ca.greenComponent + (cb.greenComponent - ca.greenComponent) * t,
                        blue: ca.blueComponent + (cb.blueComponent - ca.blueComponent) * t,
                        alpha: 1)
+    }
+
+    /// Top-down 2024 Kia Sportage (NQ5) traced from the overhead blueprint: compact hood,
+    /// long cabin, nearly parallel sides, and a fuller squared tailgate.
+    private func drawSportage(_ ctx: CGContext, car: CarSim, style: CarStyle, movingForward: Bool) {
+        let body = style.body
+        let sheen = blend(style.body, .white, 0.16)
+        let edge = blend(style.body, .black, 0.22)
+        let deep = blend(style.bodyDark, .black, 0.28)
+        let bodyPath = sportageBody()
+
+        if movingForward {
+            for side: CGFloat in [1, -1] {
+                let y0 = side * 9.2
+                let cone = CGMutablePath()
+                cone.move(to: CGPoint(x: 29.4, y: y0 - 1.6))
+                cone.addLine(to: CGPoint(x: 29.4, y: y0 + 1.6))
+                cone.addLine(to: CGPoint(x: 110, y: y0 + side * 4 + 16))
+                cone.addLine(to: CGPoint(x: 110, y: y0 + side * 4 - 16))
+                cone.closeSubpath()
+                ctx.saveGState()
+                ctx.addPath(cone)
+                ctx.clip()
+                let colors = [rgb(0.93, 0.96, 1.0, 0.34).cgColor, rgb(0.93, 0.96, 1.0, 0.0).cgColor] as CFArray
+                if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+                    ctx.drawLinearGradient(g, start: CGPoint(x: 29.4, y: 0), end: CGPoint(x: 110, y: 0), options: [])
+                }
+                ctx.restoreGState()
+            }
+        }
+
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 1.8, height: -3.4), blur: 9, color: NSColor.black.withAlphaComponent(0.5).cgColor)
+        ctx.setFillColor(NSColor.black.withAlphaComponent(0.55).cgColor)
+        ctx.addPath(bodyPath)
+        ctx.fillPath()
+        ctx.restoreGState()
+
+        // Compact-SUV tires sit a little farther out than the Model Y.
+        for front in [true, false] {
+            for side: CGFloat in [1, -1] {
+                ctx.saveGState()
+                ctx.translateBy(x: front ? 18.4 : -19.2, y: side * 12.8)
+                if front { ctx.rotate(by: car.steerAngle) }
+                ctx.setFillColor(rgb(0.05, 0.05, 0.055).cgColor)
+                ctx.addPath(roundedRect(CGRect(x: -5.8, y: -1.7, width: 11.6, height: 3.3), 1.2))
+                ctx.fillPath()
+                ctx.restoreGState()
+            }
+        }
+
+        ctx.saveGState()
+        ctx.addPath(bodyPath)
+        ctx.clip()
+        let bodyColors = [edge.cgColor, body.cgColor, sheen.cgColor, body.cgColor, edge.cgColor] as CFArray
+        if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: bodyColors, locations: [0.0, 0.18, 0.50, 0.82, 1.0]) {
+            ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: 13.8), end: CGPoint(x: 0, y: -13.8), options: [])
+        }
+        ctx.restoreGState()
+
+        ctx.setStrokeColor(deep.withAlphaComponent(0.95).cgColor)
+        ctx.setLineWidth(0.65)
+        ctx.addPath(bodyPath)
+        ctx.strokePath()
+
+        // Dark upper nose / grille edge across the front.
+        ctx.setFillColor(rgb(0.06, 0.06, 0.07, 0.92).cgColor)
+        let nose = CGMutablePath()
+        nose.move(to: CGPoint(x: 30.6, y: 0))
+        nose.addCurve(to: CGPoint(x: 26.8, y: 8.4), control1: CGPoint(x: 30.8, y: 4.2), control2: CGPoint(x: 29.2, y: 7.4))
+        nose.addLine(to: CGPoint(x: 25.4, y: 7.6))
+        nose.addCurve(to: CGPoint(x: 28.8, y: 0), control1: CGPoint(x: 27.6, y: 6.4), control2: CGPoint(x: 28.8, y: 3.2))
+        nose.addCurve(to: CGPoint(x: 25.4, y: -7.6), control1: CGPoint(x: 28.8, y: -3.2), control2: CGPoint(x: 27.6, y: -6.4))
+        nose.addLine(to: CGPoint(x: 26.8, y: -8.4))
+        nose.addCurve(to: CGPoint(x: 30.6, y: 0), control1: CGPoint(x: 29.2, y: -7.4), control2: CGPoint(x: 30.8, y: -4.2))
+        nose.closeSubpath()
+        ctx.addPath(nose)
+        ctx.fillPath()
+
+        // Compact sculpted hood with two character lines.
+        ctx.setStrokeColor(deep.withAlphaComponent(0.55).cgColor)
+        ctx.setLineWidth(0.5)
+        for side: CGFloat in [1, -1] {
+            ctx.move(to: CGPoint(x: 16.4, y: side * 7.4))
+            ctx.addCurve(to: CGPoint(x: 28.2, y: side * 6.0), control1: CGPoint(x: 21.0, y: side * 8.0), control2: CGPoint(x: 25.4, y: side * 7.2))
+        }
+        ctx.strokePath()
+        ctx.setStrokeColor(sheen.withAlphaComponent(0.55).cgColor)
+        ctx.setLineWidth(0.4)
+        ctx.move(to: CGPoint(x: 17.2, y: 0))
+        ctx.addLine(to: CGPoint(x: 28.6, y: 0))
+        ctx.strokePath()
+
+        // Long cabin glass with a dark panoramic dual-pane sunroof.
+        let glass = CGMutablePath()
+        glass.move(to: CGPoint(x: 16.0, y: 0))
+        glass.addCurve(to: CGPoint(x: 12.2, y: 8.6), control1: CGPoint(x: 16.4, y: 4.4), control2: CGPoint(x: 14.8, y: 8.0))
+        glass.addCurve(to: CGPoint(x: -20.8, y: 8.2), control1: CGPoint(x: 2.0, y: 9.0), control2: CGPoint(x: -10.0, y: 8.8))
+        glass.addCurve(to: CGPoint(x: -27.4, y: 5.6), control1: CGPoint(x: -24.2, y: 7.8), control2: CGPoint(x: -26.4, y: 6.8))
+        glass.addQuadCurve(to: CGPoint(x: -27.4, y: -5.6), control: CGPoint(x: -29.2, y: 0))
+        glass.addCurve(to: CGPoint(x: -20.8, y: -8.2), control1: CGPoint(x: -26.4, y: -6.8), control2: CGPoint(x: -24.2, y: -7.8))
+        glass.addCurve(to: CGPoint(x: 12.2, y: -8.6), control1: CGPoint(x: -10.0, y: -8.8), control2: CGPoint(x: 2.0, y: -9.0))
+        glass.addCurve(to: CGPoint(x: 16.0, y: 0), control1: CGPoint(x: 14.8, y: -8.0), control2: CGPoint(x: 16.4, y: -4.4))
+        glass.closeSubpath()
+
+        ctx.setStrokeColor(rgb(0.03, 0.03, 0.035).cgColor)
+        ctx.setLineWidth(1.45)
+        ctx.addPath(glass)
+        ctx.strokePath()
+
+        ctx.saveGState()
+        ctx.addPath(glass)
+        ctx.clip()
+        let glassColors = [rgb(0.14, 0.15, 0.17).cgColor, rgb(0.05, 0.055, 0.065).cgColor, rgb(0.02, 0.022, 0.028).cgColor] as CFArray
+        if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: glassColors, locations: [0, 0.5, 1]) {
+            ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: 9), end: CGPoint(x: 0, y: -9), options: [])
+        }
+        // Windshield is a touch lighter than the roof glass.
+        ctx.setFillColor(rgb(0.22, 0.24, 0.27, 0.32).cgColor)
+        ctx.fill(CGRect(x: 9.0, y: -8.6, width: 7.4, height: 17.2))
+
+        // Dual-pane panoramic roof: two dark rectangles split by a body-colored bar.
+        ctx.setFillColor(rgb(0.03, 0.032, 0.038, 0.92).cgColor)
+        ctx.fill(CGRect(x: -6.6, y: -6.3, width: 12.4, height: 12.6))
+        ctx.fill(CGRect(x: -19.6, y: -6.1, width: 11.4, height: 12.2))
+        ctx.setFillColor(body.withAlphaComponent(0.95).cgColor)
+        ctx.fill(CGRect(x: -7.6, y: -6.5, width: 1.3, height: 13.0))
+        ctx.setStrokeColor(rgb(0.18, 0.19, 0.21, 0.7).cgColor)
+        ctx.setLineWidth(0.35)
+        ctx.stroke(CGRect(x: -6.6, y: -6.3, width: 12.4, height: 12.6))
+        ctx.stroke(CGRect(x: -19.6, y: -6.1, width: 11.4, height: 12.2))
+
+        ctx.setFillColor(rgb(0.78, 0.84, 0.92, 0.12).cgColor)
+        ctx.fill(CGRect(x: 10.4, y: 2.0, width: 4.2, height: 1.1))
+
+        // Pillars and the curved rear window under the spoiler.
+        ctx.setStrokeColor(rgb(0.02, 0.02, 0.025, 0.85).cgColor)
+        ctx.setLineWidth(0.75)
+        for side: CGFloat in [1, -1] {
+            ctx.move(to: CGPoint(x: 13.0, y: side * 8.4))
+            ctx.addLine(to: CGPoint(x: 9.2, y: side * 7.5))
+        }
+        for x: CGFloat in [-0.4, -12.4] {
+            ctx.move(to: CGPoint(x: x + 0.35, y: -8.3))
+            ctx.addLine(to: CGPoint(x: x - 0.35, y: 8.3))
+        }
+        ctx.strokePath()
+        ctx.restoreGState()
+
+        // Roof spoiler overhang at the squared tailgate.
+        ctx.setFillColor(deep.cgColor)
+        let spoiler = CGMutablePath()
+        spoiler.move(to: CGPoint(x: -27.6, y: 8.0))
+        spoiler.addQuadCurve(to: CGPoint(x: -27.6, y: -8.0), control: CGPoint(x: -31.4, y: 0))
+        spoiler.addLine(to: CGPoint(x: -29.4, y: -7.2))
+        spoiler.addQuadCurve(to: CGPoint(x: -29.4, y: 7.2), control: CGPoint(x: -32.6, y: 0))
+        spoiler.closeSubpath()
+        ctx.addPath(spoiler)
+        ctx.fillPath()
+
+        // Longitudinal roof rails.
+        ctx.setStrokeColor(rgb(0.08, 0.08, 0.09, 0.85).cgColor)
+        ctx.setLineWidth(0.7)
+        for side: CGFloat in [1, -1] {
+            ctx.move(to: CGPoint(x: 10.6, y: side * 9.3))
+            ctx.addCurve(to: CGPoint(x: -21.4, y: side * 8.8), control1: CGPoint(x: 1.0, y: side * 9.6), control2: CGPoint(x: -12.0, y: side * 9.4))
+        }
+        ctx.strokePath()
+
+        // Centered rear shark-fin antenna.
+        ctx.setFillColor(rgb(0.08, 0.08, 0.09).cgColor)
+        let fin = CGMutablePath()
+        fin.move(to: CGPoint(x: -20.2, y: 0))
+        fin.addLine(to: CGPoint(x: -23.6, y: 1.15))
+        fin.addLine(to: CGPoint(x: -24.4, y: 0))
+        fin.addLine(to: CGPoint(x: -23.6, y: -1.15))
+        fin.closeSubpath()
+        ctx.addPath(fin)
+        ctx.fillPath()
+
+        // Prominent side mirrors near the A-pillars.
+        for side: CGFloat in [1, -1] {
+            let base = side * 12.6
+            ctx.setFillColor(rgb(0.05, 0.05, 0.055).cgColor)
+            ctx.fill(CGRect(x: 10.0, y: side > 0 ? base - 0.35 : base - 0.7, width: 2.0, height: 1.15))
+            let cap = CGRect(x: 8.2, y: side > 0 ? base + 0.15 : base - 2.9, width: 5.2, height: 2.7)
+            ctx.setFillColor(body.cgColor)
+            ctx.fillEllipse(in: cap)
+            ctx.setStrokeColor(deep.cgColor)
+            ctx.setLineWidth(0.4)
+            ctx.strokeEllipse(in: cap)
+        }
+
+        // Signature boomerang LED DRLs wrapping the front corners.
+        for side: CGFloat in [1, -1] {
+            let lamp = CGMutablePath()
+            lamp.move(to: CGPoint(x: 30.2, y: side * 3.4))
+            lamp.addLine(to: CGPoint(x: 29.4, y: side * 7.6))
+            lamp.addQuadCurve(to: CGPoint(x: 24.6, y: side * 11.4), control: CGPoint(x: 28.6, y: side * 10.6))
+            lamp.addLine(to: CGPoint(x: 23.6, y: side * 10.2))
+            lamp.addQuadCurve(to: CGPoint(x: 27.8, y: side * 6.8), control: CGPoint(x: 26.8, y: side * 9.4))
+            lamp.addLine(to: CGPoint(x: 28.6, y: side * 3.2))
+            lamp.closeSubpath()
+            ctx.saveGState()
+            if movingForward { ctx.setShadow(offset: .zero, blur: 4.2, color: rgb(0.88, 0.94, 1, 0.95).cgColor) }
+            ctx.setFillColor((movingForward ? rgb(0.97, 0.98, 1.0) : rgb(0.82, 0.86, 0.90)).cgColor)
+            ctx.addPath(lamp)
+            ctx.fillPath()
+            ctx.restoreGState()
+        }
+
+        // Wraparound red LED taillights; brighten while braking or reversing.
+        let tailBright = car.braking || car.reversing
+        for side: CGFloat in [1, -1] {
+            let t = CGMutablePath()
+            t.move(to: CGPoint(x: -31.4, y: side * 4.0))
+            t.addQuadCurve(to: CGPoint(x: -26.8, y: side * 11.0), control: CGPoint(x: -30.8, y: side * 9.4))
+            t.addLine(to: CGPoint(x: -25.4, y: side * 10.0))
+            t.addQuadCurve(to: CGPoint(x: -29.8, y: side * 3.6), control: CGPoint(x: -28.8, y: side * 8.4))
+            t.closeSubpath()
+            ctx.saveGState()
+            if tailBright { ctx.setShadow(offset: .zero, blur: 5, color: rgb(1, 0.1, 0.05, 0.95).cgColor) }
+            ctx.setFillColor((tailBright ? rgb(1.0, 0.10, 0.06) : rgb(0.62, 0.05, 0.05)).cgColor)
+            ctx.addPath(t)
+            ctx.fillPath()
+            ctx.restoreGState()
+        }
+        if car.reversing {
+            ctx.setFillColor(rgb(1, 1, 1, 0.95).cgColor)
+            ctx.fill(CGRect(x: -31.2, y: -1.0, width: 1.5, height: 2.0))
+        }
+    }
+
+    private func sportageBody() -> CGPath {
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: 31.0, y: 0))
+        // Angular front corner, then a compact hood into the front fender.
+        p.addCurve(to: CGPoint(x: 25.6, y: 11.6), control1: CGPoint(x: 31.2, y: 5.6), control2: CGPoint(x: 29.0, y: 10.4))
+        p.addCurve(to: CGPoint(x: 16.4, y: 13.5), control1: CGPoint(x: 22.4, y: 12.8), control2: CGPoint(x: 19.2, y: 13.4))
+        // Nearly parallel SUV sides with a fuller rear haunch.
+        p.addCurve(to: CGPoint(x: -18.6, y: 13.8), control1: CGPoint(x: 6.0, y: 13.7), control2: CGPoint(x: -8.0, y: 13.8))
+        p.addCurve(to: CGPoint(x: -28.8, y: 12.0), control1: CGPoint(x: -23.6, y: 13.8), control2: CGPoint(x: -27.0, y: 13.2))
+        // Squared tailgate with a small corner radius.
+        p.addCurve(to: CGPoint(x: -32.0, y: 6.4), control1: CGPoint(x: -30.6, y: 10.8), control2: CGPoint(x: -31.8, y: 8.6))
+        p.addLine(to: CGPoint(x: -32.4, y: 0))
+        p.addLine(to: CGPoint(x: -32.0, y: -6.4))
+        p.addCurve(to: CGPoint(x: -28.8, y: -12.0), control1: CGPoint(x: -31.8, y: -8.6), control2: CGPoint(x: -30.6, y: -10.8))
+        p.addCurve(to: CGPoint(x: -18.6, y: -13.8), control1: CGPoint(x: -27.0, y: -13.2), control2: CGPoint(x: -23.6, y: -13.8))
+        p.addCurve(to: CGPoint(x: 16.4, y: -13.5), control1: CGPoint(x: -8.0, y: -13.8), control2: CGPoint(x: 6.0, y: -13.7))
+        p.addCurve(to: CGPoint(x: 25.6, y: -11.6), control1: CGPoint(x: 19.2, y: -13.4), control2: CGPoint(x: 22.4, y: -12.8))
+        p.addCurve(to: CGPoint(x: 31.0, y: 0), control1: CGPoint(x: 29.0, y: -10.4), control2: CGPoint(x: 31.2, y: -5.6))
+        p.closeSubpath()
+        return p
     }
 
     /// Top-down Model Y outline traced from overhead references: broad rounded nose, nearly parallel sides,

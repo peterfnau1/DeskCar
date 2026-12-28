@@ -14,7 +14,7 @@ Desktop Drift lives in the menu bar (car icon) and draws a click-through car on 
 - **Keyboard driving:** arrow keys or WASD (needs Accessibility permission for global keys).
 - **Auto-Cruise Demo:** the car drives itself.
 - **Speeds:** **Chill**, **Sport**, and **Plaid**, modeled on Tesla drive modes. Plaid is the fastest.
-- **Car styles:** Orange Model Y (default), Sports Red, Cyber Silver, Rally Blue, Drift Yellow, Stealth Black.
+- **Car styles:** Orange Model Y (default), Sports Red, Cyber Silver, Rally Blue, Drift Yellow, Stealth Black, Dark Gray Sportage.
 - **Sizes:** Small, Medium, Large.
 - **Tire tracks** that fade over time.
 - **Multi-monitor:** the car drives across all connected displays.
