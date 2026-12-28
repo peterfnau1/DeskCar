@@ -1,0 +1,79 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build universal DeskCar.app
+        run: ./build.sh
+
+      - name: Verify app bundle
+        run: |
+          test -x build/DeskCar.app/Contents/MacOS/DeskCar
+          lipo -info build/DeskCar.app/Contents/MacOS/DeskCar
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/DeskCar.app/Contents/Info.plist)
+          echo "Built DeskCar $VERSION"
+          codesign --verify --verbose build/DeskCar.app
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeskCar.app
+          path: build/DeskCar.app
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build universal DeskCar.app
+        run: ./build.sh
+
+      - name: Zip DeskCar.app
+        run: |
+          ditto -c -k --keepParent build/DeskCar.app build/DeskCar.zip
+          ls -lh build/DeskCar.zip
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/DeskCar.app/Contents/Info.plist)
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            TAG_VERSION="${TAG#v}"
+            if [[ "$TAG_VERSION" != "$VERSION" ]]; then
+              echo "Tag $TAG does not match Info.plist version $VERSION"
+              exit 1
+            fi
+          else
+            TAG="v${VERSION}"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/DeskCar.zip --clobber
+          else
+            gh release create "$TAG" build/DeskCar.zip \
+              --title "DeskCar ${TAG}" \
+              --generate-notes
+          fi

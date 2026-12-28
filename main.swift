@@ -1102,6 +1102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var invertThrottleItem: NSMenuItem!
     var demoItem: NSMenuItem!
     var accessItem: NSMenuItem!
+    var updateItem: NSMenuItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -1122,6 +1123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(showMultiplayerQR), name: Notification.Name("com.peternau.deskcar.host"), object: nil)
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(stopMultiplayer), name: Notification.Name("com.peternau.deskcar.stophost"), object: nil)
         registerRecenterHotKey()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            Updater.shared.checkSilently()
+        }
         let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in self?.frame() }
         RunLoop.main.add(t, forMode: .common)
         timer = t
@@ -1411,6 +1415,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(stopMultiplayerItem)
 
         menu.addItem(.separator())
+        updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
+        Updater.shared.menuItem = updateItem
+
+        menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit DeskCar", action: #selector(quitApp), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -1430,7 +1440,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return img
     }
 
-    func menuWillOpen(_ menu: NSMenu) { refreshStatus(); refreshChecks() }
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshStatus()
+        refreshChecks()
+        Updater.shared.refreshMenuTitle()
+    }
 
     func refreshStatus() {
         airpodsStatusItem.title = airpods.statusText
@@ -1521,6 +1535,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func clearTracks() { sim.clearTracks() }
     @objc func resetCar() { sim.resetToCenter() }
     @objc func togglePause() { sim.paused.toggle(); refreshChecks() }
+    @objc func checkForUpdates() { Updater.shared.checkFromMenu() }
     @objc func quitApp() { NSApp.terminate(nil) }
 
     func applicationWillTerminate(_ notification: Notification) {

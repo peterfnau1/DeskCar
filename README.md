@@ -19,6 +19,7 @@ DeskCar lives in the menu bar (car icon) and draws a click-through car on top of
 - **Tire tracks** that fade over time.
 - **Multi-monitor:** the car drives across all connected displays.
 - **Multiplayer QR Code:** choose **Multiplayer QR Code…** in the menu bar. A small floating window shows a QR code and a local link. Friends on the same Wi-Fi (or your hotspot) scan it with their phone camera and get a touch controller: analog steering on the left, **GAS**, **REV / BRAKE**, and **DRIFT** on the right, plus car style, speed, and respawn. Each phone spawns its own car on your desktop, with a small name badge (P2, P3, or a short name they type). Up to 8 guests can drive at once, and cars bump each other instead of passing through. Closing the QR window keeps hosting on; use **Stop Hosting** or **Stop Multiplayer** to end it. If macOS asks, allow **Local Network** so phones can reach DeskCar.
+- **Check for Updates:** choose **Check for Updates…** in the menu bar. DeskCar compares this copy with the latest GitHub Release and, if a newer version is available, can download `DeskCar.zip`, replace the app, and relaunch.
 - **Universal app:** runs on Apple Silicon and Intel Macs (macOS 14 or later).
 
 ## Install
@@ -31,6 +32,8 @@ DeskCar lives in the menu bar (car icon) and draws a click-through car on top of
 6. Optional: to drive with the keyboard while other apps are in front, allow DeskCar under **System Settings › Privacy & Security › Accessibility**. You can also use **Allow Keyboard Access…** in the DeskCar menu.
 
 Quit from the menu bar icon with **Quit DeskCar**.
+
+To install a later version, open the DeskCar menu and choose **Check for Updates…**. If DeskCar is already current, it says so. If a newer GitHub Release exists, choose **Update & Relaunch**. The first copy that includes this menu is 1.2.0, so older downloads still need one manual install of that release.
 
 ## Build from source
 
