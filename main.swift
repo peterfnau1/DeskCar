@@ -1278,11 +1278,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let b = statusItem.button {
-            let img = NSImage(systemSymbolName: "car.side.fill", accessibilityDescription: "DeskCar")
-                ?? NSImage(systemSymbolName: "car.fill", accessibilityDescription: "DeskCar")
+            let img = NSImage(systemSymbolName: "car.side.fill", accessibilityDescription: "Desktop Drift")
+                ?? NSImage(systemSymbolName: "car.fill", accessibilityDescription: "Desktop Drift")
             img?.isTemplate = true
             b.image = img
-            b.toolTip = "DeskCar"
+            b.toolTip = "Desktop Drift"
         }
         let menu = NSMenu()
         menu.delegate = self
@@ -1421,7 +1421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Updater.shared.menuItem = updateItem
 
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit DeskCar", action: #selector(quitApp), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Desktop Drift", action: #selector(quitApp), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
 

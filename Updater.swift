@@ -60,25 +60,25 @@ enum UpdateError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noInternet:
-            return "DeskCar could not reach GitHub. Check your internet connection and try again."
+            return "Desktop Drift could not reach GitHub. Check your internet connection and try again."
         case .rateLimited:
             return "GitHub is temporarily limiting update checks. Wait a few minutes and try again."
         case .badResponse(let detail):
             return "GitHub returned an unexpected response while checking for updates.\n\n\(detail)"
         case .missingAsset:
-            return "The latest GitHub Release does not include DeskCar.zip, so DeskCar cannot install it automatically."
+            return "The latest GitHub Release does not include DesktopDrift.zip, so Desktop Drift cannot install it automatically."
         case .downloadFailed(let detail):
-            return "DeskCar could not download the update.\n\n\(detail)"
+            return "Desktop Drift could not download the update.\n\n\(detail)"
         case .extractFailed:
-            return "DeskCar downloaded the update but could not unzip DeskCar.zip."
+            return "Desktop Drift downloaded the update but could not unzip it."
         case .invalidApp:
-            return "The downloaded update did not contain a valid DeskCar.app."
+            return "The downloaded update did not contain a valid Desktop Drift app."
         case .translocated:
-            return "macOS is running DeskCar from a temporary location. Move DeskCar.app to your Applications folder, open it from there, then check for updates again."
+            return "macOS is running Desktop Drift from a temporary location. Move Desktop Drift.app (or DeskCar.app) to your Applications folder, open it from there, then check for updates again."
         case .notWritable(let path):
-            return "DeskCar cannot replace the app at:\n\(path)\n\nMove DeskCar.app to a folder you can write to (such as Applications), then try again. You can also download the latest DeskCar.zip from GitHub and replace the app yourself."
+            return "Desktop Drift cannot replace the app at:\n\(path)\n\nMove the app to a folder you can write to (such as Applications), then try again. You can also download the latest DesktopDrift.zip from GitHub and replace the app yourself."
         case .helperFailed(let detail):
-            return "DeskCar downloaded the update but could not start the installer.\n\n\(detail)"
+            return "Desktop Drift downloaded the update but could not start the installer.\n\n\(detail)"
         }
     }
 }
@@ -90,7 +90,10 @@ final class Updater: NSObject {
 
     static let latestAPI = URL(string: "https://api.github.com/repos/peterfnau1/DeskCar/releases/latest")!
     static let expectedBundleID = "com.peternau.deskcar"
-    static let zipAssetName = "DeskCar.zip"
+    static let preferredZipAssetName = "DesktopDrift.zip"
+    static let legacyZipAssetName = "DeskCar.zip"
+    static let preferredAppName = "Desktop Drift.app"
+    static let legacyAppName = "DeskCar.app"
 
     weak var menuItem: NSMenuItem?
     private(set) var availableVersion: String?
@@ -104,7 +107,7 @@ final class Updater: NSObject {
         cfg.timeoutIntervalForResource = 180
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         cfg.httpAdditionalHeaders = [
-            "User-Agent": "DeskCar/\(DeskCarVersion.current) (macOS)",
+            "User-Agent": "DesktopDrift/\(DeskCarVersion.current) (macOS)",
             "Accept": "application/vnd.github+json"
         ]
         return URLSession(configuration: cfg)
@@ -210,7 +213,7 @@ final class Updater: NSObject {
         }
         let notes = (obj["body"] as? String) ?? ""
         let assets = obj["assets"] as? [[String: Any]] ?? []
-        guard let zip = assets.first(where: { ($0["name"] as? String) == zipAssetName }),
+        guard let zip = selectZipAsset(assets),
               let urlString = zip["browser_download_url"] as? String,
               let zipURL = URL(string: urlString) else {
             throw UpdateError.missingAsset
@@ -223,12 +226,22 @@ final class Updater: NSObject {
         return DeskCarRelease(tag: tag, version: DeskCarVersion.normalize(tag), notes: notes, zipURL: zipURL)
     }
 
+    /// Prefer DesktopDrift.zip, then DeskCar.zip, then the first .zip asset on the release.
+    static func selectZipAsset(_ assets: [[String: Any]]) -> [String: Any]? {
+        let named: (String) -> [String: Any]? = { wanted in
+            assets.first { ($0["name"] as? String) == wanted }
+        }
+        if let preferred = named(preferredZipAssetName) { return preferred }
+        if let legacy = named(legacyZipAssetName) { return legacy }
+        return assets.first { (($0["name"] as? String) ?? "").lowercased().hasSuffix(".zip") }
+    }
+
     // MARK: Alerts
 
     private func presentUpToDate() {
         let alert = NSAlert()
         alert.messageText = "You're up to date"
-        alert.informativeText = "DeskCar \(DeskCarVersion.current) is the latest version."
+        alert.informativeText = "Desktop Drift \(DeskCarVersion.current) is the latest version."
         alert.alertStyle = .informational
         alert.addButton(withTitle: "OK")
         runAlert(alert)
@@ -236,13 +249,13 @@ final class Updater: NSObject {
 
     private func promptToInstall(_ release: DeskCarRelease) {
         let alert = NSAlert()
-        alert.messageText = "DeskCar \(release.version) is available"
-        var info = "You have DeskCar \(DeskCarVersion.current)."
+        alert.messageText = "Desktop Drift \(release.version) is available"
+        var info = "You have Desktop Drift \(DeskCarVersion.current)."
         let notes = Self.trimmedNotes(release.notes)
         if !notes.isEmpty {
             info += "\n\n\(notes)"
         }
-        info += "\n\nDeskCar will download the update, replace this copy, and relaunch."
+        info += "\n\nDesktop Drift will download the update, replace this copy, and relaunch."
         alert.informativeText = info
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Update & Relaunch")
@@ -254,7 +267,7 @@ final class Updater: NSObject {
 
     private func presentError(_ error: Error) {
         let alert = NSAlert()
-        alert.messageText = "Could not update DeskCar"
+        alert.messageText = "Could not update Desktop Drift"
         alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         alert.alertStyle = .warning
         alert.addButton(withTitle: "OK")
@@ -296,7 +309,7 @@ final class Updater: NSObject {
         }
 
         setBusy(true, title: "Downloading Update…")
-        showProgress("Downloading DeskCar \(release.version)…")
+        showProgress("Downloading Desktop Drift \(release.version)…")
 
         downloadZip(release.zipURL) { [weak self] result in
             guard let self else { return }
@@ -306,12 +319,12 @@ final class Updater: NSObject {
                 self.setBusy(false)
                 self.presentError(error)
             case .success(let zipFile):
-                self.progressLabel?.stringValue = "Installing DeskCar \(release.version)…"
+                self.progressLabel?.stringValue = "Installing Desktop Drift \(release.version)…"
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         let staged = try self.stageUpdate(zipFile: zipFile, currentApp: currentApp)
                         DispatchQueue.main.async {
-                            self.progressLabel?.stringValue = "Relaunching DeskCar…"
+                            self.progressLabel?.stringValue = "Relaunching Desktop Drift…"
                             do {
                                 try self.launchHelper(currentApp: currentApp, stagedApp: staged)
                                 NSApp.terminate(nil)
@@ -362,7 +375,8 @@ final class Updater: NSObject {
                 let dir = FileManager.default.temporaryDirectory
                     .appendingPathComponent("DeskCarUpdate-\(UUID().uuidString)", isDirectory: true)
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                let zipFile = dir.appendingPathComponent(Self.zipAssetName)
+                let zipName = url.lastPathComponent.lowercased().hasSuffix(".zip") ? url.lastPathComponent : Self.preferredZipAssetName
+                let zipFile = dir.appendingPathComponent(zipName)
                 if FileManager.default.fileExists(atPath: zipFile.path) {
                     try FileManager.default.removeItem(at: zipFile)
                 }
@@ -374,7 +388,7 @@ final class Updater: NSObject {
         }.resume()
     }
 
-    /// Unzip, verify DeskCar.app, copy it next to the running app, and return the staged bundle URL.
+    /// Unzip, verify the .app bundle, copy it next to the running app, and return the staged bundle URL.
     private func stageUpdate(zipFile: URL, currentApp: URL) throws -> URL {
         let workDir = zipFile.deletingLastPathComponent()
         let extractDir = workDir.appendingPathComponent("extract", isDirectory: true)
@@ -391,7 +405,7 @@ final class Updater: NSObject {
             }
         }
 
-        guard let newApp = findDeskCarApp(in: extractDir) else {
+        guard let newApp = findAppBundle(in: extractDir) else {
             try? FileManager.default.removeItem(at: workDir)
             throw UpdateError.invalidApp
         }
@@ -403,7 +417,7 @@ final class Updater: NSObject {
         }
 
         let parent = currentApp.deletingLastPathComponent()
-        let staged = parent.appendingPathComponent(".DeskCar.app.update")
+        let staged = parent.appendingPathComponent(".DesktopDrift.app.update")
         if FileManager.default.fileExists(atPath: staged.path) {
             try FileManager.default.removeItem(at: staged)
         }
@@ -425,31 +439,43 @@ final class Updater: NSObject {
         return staged
     }
 
-    private func findDeskCarApp(in directory: URL) -> URL? {
-        let direct = directory.appendingPathComponent("DeskCar.app")
-        if FileManager.default.fileExists(atPath: direct.path) { return direct }
-        guard let enumerator = FileManager.default.enumerator(
+    private func findAppBundle(in directory: URL) -> URL? {
+        let fm = FileManager.default
+        for name in [Self.preferredAppName, Self.legacyAppName] {
+            let direct = directory.appendingPathComponent(name)
+            if fm.fileExists(atPath: direct.path) { return direct }
+        }
+        guard let enumerator = fm.enumerator(
             at: directory,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
         ) else { return nil }
+        var firstApp: URL?
         for case let url as URL in enumerator {
-            if url.lastPathComponent == "DeskCar.app" { return url }
-            if url.pathExtension == "app" { enumerator.skipDescendants() }
+            if url.lastPathComponent == Self.preferredAppName || url.lastPathComponent == Self.legacyAppName {
+                return url
+            }
+            if url.pathExtension == "app" {
+                if firstApp == nil { firstApp = url }
+                enumerator.skipDescendants()
+            }
         }
-        return nil
+        return firstApp
     }
 
     private func verifyApp(_ app: URL) throws {
         let fm = FileManager.default
-        let exe = app.appendingPathComponent("Contents/MacOS/DeskCar")
         let plist = app.appendingPathComponent("Contents/Info.plist")
-        guard fm.isExecutableFile(atPath: exe.path), fm.fileExists(atPath: plist.path) else {
-            throw UpdateError.invalidApp
-        }
-        guard let info = NSDictionary(contentsOf: plist),
+        guard fm.fileExists(atPath: plist.path),
+              let info = NSDictionary(contentsOf: plist),
               let ident = info["CFBundleIdentifier"] as? String,
               ident == Self.expectedBundleID else {
+            throw UpdateError.invalidApp
+        }
+        let executable = (info["CFBundleExecutable"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let exeName = (executable?.isEmpty == false) ? executable! : "DeskCar"
+        let exe = app.appendingPathComponent("Contents/MacOS/\(exeName)")
+        guard fm.isExecutableFile(atPath: exe.path) else {
             throw UpdateError.invalidApp
         }
     }
@@ -503,7 +529,7 @@ final class Updater: NSObject {
     WORKDIR="$4"
     LOG="$5"
     exec >>"$LOG" 2>&1
-    echo "DeskCar updater starting $(date) pid=$PID dest=$DEST"
+    echo "Desktop Drift updater starting $(date) pid=$PID dest=$DEST"
 
     for i in $(seq 1 150); do
       if ! kill -0 "$PID" 2>/dev/null; then
@@ -513,7 +539,7 @@ final class Updater: NSObject {
     done
 
     if kill -0 "$PID" 2>/dev/null; then
-      echo "DeskCar is still running; leaving the current app in place."
+      echo "Desktop Drift is still running; leaving the current app in place."
       exit 1
     fi
 
@@ -540,7 +566,9 @@ final class Updater: NSObject {
     fi
 
     /usr/bin/xattr -dr com.apple.quarantine "$DEST" >/dev/null 2>&1 || true
-    chmod +x "$DEST/Contents/MacOS/DeskCar" >/dev/null 2>&1 || true
+    if [ -d "$DEST/Contents/MacOS" ]; then
+      chmod +x "$DEST/Contents/MacOS/"* >/dev/null 2>&1 || true
+    fi
     rm -rf "$BACKUP"
     /usr/bin/open "$DEST"
     echo "Update complete"
@@ -570,7 +598,7 @@ final class Updater: NSObject {
         busy = value
         guard let item = menuItem else { return }
         if value {
-            item.title = title ?? "Updating DeskCar…"
+            item.title = title ?? "Updating Desktop Drift…"
             item.isEnabled = false
         } else {
             refreshMenuTitle()
@@ -586,7 +614,7 @@ final class Updater: NSObject {
                 backing: .buffered,
                 defer: false
             )
-            panel.title = "Updating DeskCar"
+            panel.title = "Updating Desktop Drift"
             panel.isFloatingPanel = true
             panel.level = .floating
             panel.hidesOnDeactivate = false
