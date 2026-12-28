@@ -401,7 +401,7 @@ let controllerHTML = #"""
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>DeskCar Controller</title>
+<title>Desktop Drift Controller</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
@@ -409,6 +409,7 @@ let controllerHTML = #"""
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: none; overscroll-behavior: none; }
   #app { position: fixed; inset: 0; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #top { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #14161c; border-bottom: 1px solid #23262f; flex-wrap: wrap; }
+  #brand { font-size: 13px; font-weight: 700; letter-spacing: .04em; color: #f2f2f5; margin-right: 4px; white-space: nowrap; }
   #dot { width: 10px; height: 10px; border-radius: 50%; background: #ff5a5a; flex: none; }
   #dot.on { background: #3ddc84; }
   #name { width: 64px; background: #1e212a; color: #fff; border: 1px solid #333846; border-radius: 8px; padding: 6px; font-size: 15px; text-align: center; -webkit-user-select: text; user-select: text; }
@@ -440,6 +441,7 @@ let controllerHTML = #"""
 <body>
 <div id="app">
   <div id="top">
+    <div id="brand">Desktop Drift</div>
     <div id="dot"></div>
     <input id="name" maxlength="12" value="P2" aria-label="Player name">
     <select id="style" aria-label="Car style">
@@ -449,6 +451,7 @@ let controllerHTML = #"""
       <option value="3">Rally Blue</option>
       <option value="4">Drift Yellow</option>
       <option value="5">Stealth Black</option>
+      <option value="6">Dark Gray Sportage</option>
     </select>
     <select id="speed" aria-label="Speed">
       <option value="chill">Chill</option>
@@ -473,6 +476,7 @@ let controllerHTML = #"""
 <script>
 (function () {
   var ws = null, connected = false;
+  var styleCount = 7;
   var steer = 0, gas = false, brake = false, drift = true, respawn = false;
   var dot = document.getElementById('dot');
   var nameEl = document.getElementById('name');
@@ -497,7 +501,8 @@ let controllerHTML = #"""
       try {
         var m = JSON.parse(ev.data);
         if (m.name && !nameEdited) nameEl.value = m.name;
-        if (typeof m.slot === 'number' && !styleTouched) styleEl.value = String((m.slot - 1) % 6);
+        if (typeof m.styles === 'number' && m.styles > 0) styleCount = m.styles;
+        if (typeof m.slot === 'number' && !styleTouched) styleEl.value = String((m.slot - 1) % styleCount);
       } catch (e) {}
     };
   }
@@ -631,7 +636,7 @@ final class QRPanelController: NSObject, NSWindowDelegate {
         let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 280, height: 360),
                         styleMask: [.titled, .closable, .nonactivatingPanel, .utilityWindow],
                         backing: .buffered, defer: false)
-        p.title = "DeskCar Multiplayer"
+        p.title = "Desktop Drift Multiplayer"
         p.isFloatingPanel = true
         p.level = .floating
         p.hidesOnDeactivate = false

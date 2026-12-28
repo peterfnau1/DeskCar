@@ -11,15 +11,15 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>DeskCar</string>
+	<string>Desktop Drift</string>
 	<key>CFBundleDisplayName</key>
-	<string>DeskCar</string>
+	<string>Desktop Drift</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.0</string>
+	<string>1.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -27,8 +27,8 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMotionUsageDescription</key>
-	<string>DeskCar uses AirPods motion sensors so you can steer and drive the car on your desktop with your AirPods or open AirPods case.</string>
+	<string>Desktop Drift uses AirPods motion sensors so you can steer and drive the car on your desktop with your AirPods or open AirPods case.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>DeskCar hosts a local Wi-Fi controller page so nearby friends can scan a QR code and drive extra cars on your desktop.</string>
+	<string>Desktop Drift hosts a local Wi-Fi controller page so nearby friends can scan a QR code and drive extra cars on your desktop.</string>
 </dict>
 </plist>
