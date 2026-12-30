@@ -401,7 +401,7 @@ let controllerHTML = #"""
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Desktop Drift Controller</title>
+<title>DeskDrift Controller</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
@@ -441,7 +441,7 @@ let controllerHTML = #"""
 <body>
 <div id="app">
   <div id="top">
-    <div id="brand">Desktop Drift</div>
+    <div id="brand">DeskDrift</div>
     <div id="dot"></div>
     <input id="name" maxlength="12" value="P2" aria-label="Player name">
     <select id="style" aria-label="Car style">
@@ -636,7 +636,7 @@ final class QRPanelController: NSObject, NSWindowDelegate {
         let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 280, height: 360),
                         styleMask: [.titled, .closable, .nonactivatingPanel, .utilityWindow],
                         backing: .buffered, defer: false)
-        p.title = "Desktop Drift Multiplayer"
+        p.title = "DeskDrift Multiplayer"
         p.isFloatingPanel = true
         p.level = .floating
         p.hidesOnDeactivate = false

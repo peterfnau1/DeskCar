@@ -60,25 +60,25 @@ enum UpdateError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noInternet:
-            return "Desktop Drift could not reach GitHub. Check your internet connection and try again."
+            return "DeskDrift could not reach GitHub. Check your internet connection and try again."
         case .rateLimited:
             return "GitHub is temporarily limiting update checks. Wait a few minutes and try again."
         case .badResponse(let detail):
             return "GitHub returned an unexpected response while checking for updates.\n\n\(detail)"
         case .missingAsset:
-            return "The latest GitHub Release does not include DesktopDrift.zip, so Desktop Drift cannot install it automatically."
+            return "The latest GitHub Release does not include DeskDrift.zip, so DeskDrift cannot install it automatically."
         case .downloadFailed(let detail):
-            return "Desktop Drift could not download the update.\n\n\(detail)"
+            return "DeskDrift could not download the update.\n\n\(detail)"
         case .extractFailed:
-            return "Desktop Drift downloaded the update but could not unzip it."
+            return "DeskDrift downloaded the update but could not unzip it."
         case .invalidApp:
-            return "The downloaded update did not contain a valid Desktop Drift app."
+            return "The downloaded update did not contain a valid DeskDrift app."
         case .translocated:
-            return "macOS is running Desktop Drift from a temporary location. Move Desktop Drift.app (or DeskCar.app) to your Applications folder, open it from there, then check for updates again."
+            return "macOS is running DeskDrift from a temporary location. Move DeskDrift.app (or DeskCar.app) to your Applications folder, open it from there, then check for updates again."
         case .notWritable(let path):
-            return "Desktop Drift cannot replace the app at:\n\(path)\n\nMove the app to a folder you can write to (such as Applications), then try again. You can also download the latest DesktopDrift.zip from GitHub and replace the app yourself."
+            return "DeskDrift cannot replace the app at:\n\(path)\n\nMove the app to a folder you can write to (such as Applications), then try again. You can also download the latest DeskDrift.zip from GitHub and replace the app yourself."
         case .helperFailed(let detail):
-            return "Desktop Drift downloaded the update but could not start the installer.\n\n\(detail)"
+            return "DeskDrift downloaded the update but could not start the installer.\n\n\(detail)"
         }
     }
 }
@@ -88,12 +88,12 @@ enum UpdateError: LocalizedError {
 final class Updater: NSObject {
     static let shared = Updater()
 
-    static let latestAPI = URL(string: "https://api.github.com/repos/peterfnau1/DeskCar/releases/latest")!
+    static let latestAPI = URL(string: "https://api.github.com/repos/peterfnau1/DeskDrift/releases/latest")!
     static let expectedBundleID = "com.peternau.deskcar"
-    static let preferredZipAssetName = "DesktopDrift.zip"
-    static let legacyZipAssetName = "DeskCar.zip"
-    static let preferredAppName = "Desktop Drift.app"
-    static let legacyAppName = "DeskCar.app"
+    static let preferredZipAssetName = "DeskDrift.zip"
+    static let legacyZipAssetNames = ["DesktopDrift.zip", "DeskCar.zip"]
+    static let preferredAppName = "DeskDrift.app"
+    static let legacyAppNames = ["Desktop Drift.app", "DeskCar.app"]
 
     weak var menuItem: NSMenuItem?
     private(set) var availableVersion: String?
@@ -107,7 +107,7 @@ final class Updater: NSObject {
         cfg.timeoutIntervalForResource = 180
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         cfg.httpAdditionalHeaders = [
-            "User-Agent": "DesktopDrift/\(DeskCarVersion.current) (macOS)",
+            "User-Agent": "DeskDrift/\(DeskCarVersion.current) (macOS)",
             "Accept": "application/vnd.github+json"
         ]
         return URLSession(configuration: cfg)
@@ -226,13 +226,15 @@ final class Updater: NSObject {
         return DeskCarRelease(tag: tag, version: DeskCarVersion.normalize(tag), notes: notes, zipURL: zipURL)
     }
 
-    /// Prefer DesktopDrift.zip, then DeskCar.zip, then the first .zip asset on the release.
+    /// Prefer DeskDrift.zip, then DesktopDrift.zip, then DeskCar.zip, then the first .zip asset on the release.
     static func selectZipAsset(_ assets: [[String: Any]]) -> [String: Any]? {
         let named: (String) -> [String: Any]? = { wanted in
             assets.first { ($0["name"] as? String) == wanted }
         }
         if let preferred = named(preferredZipAssetName) { return preferred }
-        if let legacy = named(legacyZipAssetName) { return legacy }
+        for legacyName in legacyZipAssetNames {
+            if let legacy = named(legacyName) { return legacy }
+        }
         return assets.first { (($0["name"] as? String) ?? "").lowercased().hasSuffix(".zip") }
     }
 
@@ -241,7 +243,7 @@ final class Updater: NSObject {
     private func presentUpToDate() {
         let alert = NSAlert()
         alert.messageText = "You're up to date"
-        alert.informativeText = "Desktop Drift \(DeskCarVersion.current) is the latest version."
+        alert.informativeText = "DeskDrift \(DeskCarVersion.current) is the latest version."
         alert.alertStyle = .informational
         alert.addButton(withTitle: "OK")
         runAlert(alert)
@@ -249,13 +251,13 @@ final class Updater: NSObject {
 
     private func promptToInstall(_ release: DeskCarRelease) {
         let alert = NSAlert()
-        alert.messageText = "Desktop Drift \(release.version) is available"
-        var info = "You have Desktop Drift \(DeskCarVersion.current)."
+        alert.messageText = "DeskDrift \(release.version) is available"
+        var info = "You have DeskDrift \(DeskCarVersion.current)."
         let notes = Self.trimmedNotes(release.notes)
         if !notes.isEmpty {
             info += "\n\n\(notes)"
         }
-        info += "\n\nDesktop Drift will download the update, replace this copy, and relaunch."
+        info += "\n\nDeskDrift will download the update, replace this copy, and relaunch."
         alert.informativeText = info
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Update & Relaunch")
@@ -267,7 +269,7 @@ final class Updater: NSObject {
 
     private func presentError(_ error: Error) {
         let alert = NSAlert()
-        alert.messageText = "Could not update Desktop Drift"
+        alert.messageText = "Could not update DeskDrift"
         alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         alert.alertStyle = .warning
         alert.addButton(withTitle: "OK")
@@ -309,7 +311,7 @@ final class Updater: NSObject {
         }
 
         setBusy(true, title: "Downloading Update…")
-        showProgress("Downloading Desktop Drift \(release.version)…")
+        showProgress("Downloading DeskDrift \(release.version)…")
 
         downloadZip(release.zipURL) { [weak self] result in
             guard let self else { return }
@@ -319,12 +321,12 @@ final class Updater: NSObject {
                 self.setBusy(false)
                 self.presentError(error)
             case .success(let zipFile):
-                self.progressLabel?.stringValue = "Installing Desktop Drift \(release.version)…"
+                self.progressLabel?.stringValue = "Installing DeskDrift \(release.version)…"
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
                         let staged = try self.stageUpdate(zipFile: zipFile, currentApp: currentApp)
                         DispatchQueue.main.async {
-                            self.progressLabel?.stringValue = "Relaunching Desktop Drift…"
+                            self.progressLabel?.stringValue = "Relaunching DeskDrift…"
                             do {
                                 try self.launchHelper(currentApp: currentApp, stagedApp: staged)
                                 NSApp.terminate(nil)
@@ -417,7 +419,7 @@ final class Updater: NSObject {
         }
 
         let parent = currentApp.deletingLastPathComponent()
-        let staged = parent.appendingPathComponent(".DesktopDrift.app.update")
+        let staged = parent.appendingPathComponent(".DeskDrift.app.update")
         if FileManager.default.fileExists(atPath: staged.path) {
             try FileManager.default.removeItem(at: staged)
         }
@@ -441,7 +443,7 @@ final class Updater: NSObject {
 
     private func findAppBundle(in directory: URL) -> URL? {
         let fm = FileManager.default
-        for name in [Self.preferredAppName, Self.legacyAppName] {
+        for name in [Self.preferredAppName] + Self.legacyAppNames {
             let direct = directory.appendingPathComponent(name)
             if fm.fileExists(atPath: direct.path) { return direct }
         }
@@ -452,7 +454,7 @@ final class Updater: NSObject {
         ) else { return nil }
         var firstApp: URL?
         for case let url as URL in enumerator {
-            if url.lastPathComponent == Self.preferredAppName || url.lastPathComponent == Self.legacyAppName {
+            if ([Self.preferredAppName] + Self.legacyAppNames).contains(url.lastPathComponent) {
                 return url
             }
             if url.pathExtension == "app" {
@@ -529,7 +531,7 @@ final class Updater: NSObject {
     WORKDIR="$4"
     LOG="$5"
     exec >>"$LOG" 2>&1
-    echo "Desktop Drift updater starting $(date) pid=$PID dest=$DEST"
+    echo "DeskDrift updater starting $(date) pid=$PID dest=$DEST"
 
     for i in $(seq 1 150); do
       if ! kill -0 "$PID" 2>/dev/null; then
@@ -539,7 +541,7 @@ final class Updater: NSObject {
     done
 
     if kill -0 "$PID" 2>/dev/null; then
-      echo "Desktop Drift is still running; leaving the current app in place."
+      echo "DeskDrift is still running; leaving the current app in place."
       exit 1
     fi
 
@@ -598,7 +600,7 @@ final class Updater: NSObject {
         busy = value
         guard let item = menuItem else { return }
         if value {
-            item.title = title ?? "Updating Desktop Drift…"
+            item.title = title ?? "Updating DeskDrift…"
             item.isEnabled = false
         } else {
             refreshMenuTitle()
@@ -614,7 +616,7 @@ final class Updater: NSObject {
                 backing: .buffered,
                 defer: false
             )
-            panel.title = "Updating Desktop Drift"
+            panel.title = "Updating DeskDrift"
             panel.isFloatingPanel = true
             panel.level = .floating
             panel.hidesOnDeactivate = false

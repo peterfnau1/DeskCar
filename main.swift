@@ -1540,11 +1540,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let b = statusItem.button {
-            let img = NSImage(systemSymbolName: "car.side.fill", accessibilityDescription: "Desktop Drift")
-                ?? NSImage(systemSymbolName: "car.fill", accessibilityDescription: "Desktop Drift")
+            let img = NSImage(systemSymbolName: "car.side.fill", accessibilityDescription: "DeskDrift")
+                ?? NSImage(systemSymbolName: "car.fill", accessibilityDescription: "DeskDrift")
             img?.isTemplate = true
             b.image = img
-            b.toolTip = "Desktop Drift"
+            b.toolTip = "DeskDrift"
         }
         let menu = NSMenu()
         menu.delegate = self
@@ -1683,7 +1683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Updater.shared.menuItem = updateItem
 
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit Desktop Drift", action: #selector(quitApp), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit DeskDrift", action: #selector(quitApp), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
 
@@ -1770,7 +1770,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let hotKeyID = EventHotKeyID(signature: OSType(0x44434152), id: 1)
         let status = RegisterEventHotKey(UInt32(kVK_ANSI_R), UInt32(controlKey | optionKey), hotKeyID,
                                          GetApplicationEventTarget(), 0, &hotKeyRef)
-        if status != noErr { NSLog("DeskCar: could not register ⌃⌥R hotkey (status \(status))") }
+        if status != noErr { NSLog("DeskDrift: could not register ⌃⌥R hotkey (status \(status))") }
     }
     @objc func selectAxis(_ sender: NSMenuItem) {
         if let raw = sender.representedObject as? String, let a = SteerAxis(rawValue: raw) { Settings.shared.steerAxis = a }

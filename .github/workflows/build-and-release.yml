@@ -22,23 +22,23 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Build universal Desktop Drift.app
+      - name: Build universal DeskDrift.app
         run: ./build.sh
 
       - name: Verify app bundle
         run: |
-          test -x "build/Desktop Drift.app/Contents/MacOS/DeskCar"
-          lipo -info "build/Desktop Drift.app/Contents/MacOS/DeskCar"
-          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "build/Desktop Drift.app/Contents/Info.plist")
-          DISPLAY=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "build/Desktop Drift.app/Contents/Info.plist")
+          test -x "build/DeskDrift.app/Contents/MacOS/DeskDrift"
+          lipo -info "build/DeskDrift.app/Contents/MacOS/DeskDrift"
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "build/DeskDrift.app/Contents/Info.plist")
+          DISPLAY=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "build/DeskDrift.app/Contents/Info.plist")
           echo "Built $DISPLAY $VERSION"
-          codesign --verify --verbose "build/Desktop Drift.app"
+          codesign --verify --verbose "build/DeskDrift.app"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Desktop-Drift.app
-          path: build/Desktop Drift.app
+          name: DeskDrift.app
+          path: build/DeskDrift.app
           if-no-files-found: error
 
   release:
@@ -51,19 +51,19 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Build universal Desktop Drift.app
+      - name: Build universal DeskDrift.app
         run: ./build.sh
 
-      - name: Zip Desktop Drift.app
+      - name: Zip DeskDrift.app
         run: |
-          ditto -c -k --keepParent "build/Desktop Drift.app" build/DesktopDrift.zip
-          ls -lh build/DesktopDrift.zip
+          ditto -c -k --keepParent "build/DeskDrift.app" build/DeskDrift.zip
+          ls -lh build/DeskDrift.zip
 
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "build/Desktop Drift.app/Contents/Info.plist")
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "build/DeskDrift.app/Contents/Info.plist")
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF_NAME}"
             TAG_VERSION="${TAG#v}"
@@ -76,9 +76,9 @@ jobs:
           fi
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" build/DesktopDrift.zip --clobber
+            gh release upload "$TAG" build/DeskDrift.zip --clobber
           else
-            gh release create "$TAG" build/DesktopDrift.zip \
-              --title "Desktop Drift ${TAG}" \
+            gh release create "$TAG" build/DeskDrift.zip \
+              --title "DeskDrift ${TAG}" \
               --generate-notes
           fi
